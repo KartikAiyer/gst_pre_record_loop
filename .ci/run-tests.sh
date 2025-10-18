@@ -38,9 +38,9 @@ check_code_style() {
     echo "[CI][WARN] .clang-format not found; using clang-format defaults"
   fi
   
-  # Find all C/C++ source and header files
+  # Find all C/C++ source and header files (exclude build directories)
   local style_files
-  style_files=$(git ls-files '*.c' '*.h' '*.cc' '*.cpp' '*.hpp' 2>/dev/null || find . -name '*.c' -o -name '*.h')
+  style_files=$(git ls-files '*.c' '*.h' '*.cc' '*.cpp' '*.hpp' 2>/dev/null || find . -path './build' -prune -o -type f \( -name '*.c' -o -name '*.h' \) -print)
   
   if [[ -z "$style_files" ]]; then
     echo "[CI][WARN] No source files found for style check"

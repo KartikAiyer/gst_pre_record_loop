@@ -11,66 +11,68 @@ jobs:
   build-and-test-linux:
     name: Build and Test on Ubuntu x86_64
     runs-on: ubuntu-22.04
-    
+    container:
+      image: ghcr.io/kartikaiyer/gst_pre_record_loop/build-env:latest
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Install Homebrew (if not already present)
-        uses: Homebrew/actions/setup-homebrew@master
+      # - name: Install Homebrew (if not already present)
+      #   uses: Homebrew/actions/setup-homebrew@master
 
-      - name: Cache apt packages
-        uses: actions/cache@v4
-        id: cache-apt
-        with:
-          path: |
-            /var/cache/apt/archives
-            /var/lib/apt/lists
-          key: ${{ runner.os }}-apt-${{ hashFiles('.github/workflows/ci.yml') }}
-          restore-keys: |
-            ${{ runner.os }}-apt-
+      # - name: Cache apt packages
+      #   uses: actions/cache@v4
+      #   id: cache-apt
+      #   with:
+      #     path: |
+      #       /var/cache/apt/archives
+      #       /var/lib/apt/lists
+      #     key: ${{ runner.os }}-apt-${{ hashFiles('.github/workflows/ci.yml') }}
+      #     restore-keys: |
+      #       ${{ runner.os }}-apt-
 
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            cmake \
-            valgrind \
-            build-essential \
-            pkg-config \
-            clang-format \
-            libdw-dev
+      # - name: Install system dependencies
+      #   run: |
+      #     sudo apt-get update
+      #     sudo apt-get install -y \
+      #       cmake \
+      #       valgrind \
+      #       build-essential \
+      #       pkg-config \
+      #       clang-format \
+      #       libdw-dev
 
-      - name: Cache Homebrew packages (Linux)
-        uses: actions/cache@v4
-        id: cache-homebrew-linux
-        with:
-          path: |
-            /home/linuxbrew/.linuxbrew/Cellar/gstreamer
-            /home/linuxbrew/.linuxbrew/Cellar/gst-plugins-base
-            /home/linuxbrew/.linuxbrew/Cellar/gst-plugins-good
-            /home/linuxbrew/.linuxbrew/Cellar/gst-plugins-bad
-            /home/linuxbrew/.linuxbrew/Cellar/gst-plugins-ugly
-            /home/linuxbrew/.linuxbrew/Cellar/glib
-            /home/linuxbrew/.linuxbrew/opt/gstreamer
-            /home/linuxbrew/.linuxbrew/opt/gst-plugins-base
-            /home/linuxbrew/.linuxbrew/opt/gst-plugins-good
-            /home/linuxbrew/.linuxbrew/opt/gst-plugins-bad
-            /home/linuxbrew/.linuxbrew/opt/gst-plugins-ugly
-            /home/linuxbrew/.linuxbrew/opt/glib
-          key: ${{ runner.os }}-linuxbrew-${{ hashFiles('.github/workflows/ci.yml') }}
-          restore-keys: |
-            ${{ runner.os }}-linuxbrew-
+      # - name: Cache Homebrew packages (Linux)
+      #   uses: actions/cache@v4
+      #   id: cache-homebrew-linux
+      #   with:
+      #     path: |
+      #       /home/linuxbrew/.linuxbrew/Cellar/gstreamer
+      #       /home/linuxbrew/.linuxbrew/Cellar/gst-plugins-base
+      #       /home/linuxbrew/.linuxbrew/Cellar/gst-plugins-good
+      #       /home/linuxbrew/.linuxbrew/Cellar/gst-plugins-bad
+      #       /home/linuxbrew/.linuxbrew/Cellar/gst-plugins-ugly
+      #       /home/linuxbrew/.linuxbrew/Cellar/glib
+      #       /home/linuxbrew/.linuxbrew/opt/gstreamer
+      #       /home/linuxbrew/.linuxbrew/opt/gst-plugins-base
+      #       /home/linuxbrew/.linuxbrew/opt/gst-plugins-good
+      #       /home/linuxbrew/.linuxbrew/opt/gst-plugins-bad
+      #       /home/linuxbrew/.linuxbrew/opt/gst-plugins-ugly
+      #       /home/linuxbrew/.linuxbrew/opt/glib
+      #     key: ${{ runner.os }}-linuxbrew-${{ hashFiles('.github/workflows/ci.yml') }}
+      #     restore-keys: |
+      #       ${{ runner.os }}-linuxbrew-
         # NOTE: Linux Homebrew caching is intentionally disabled due to unresolved issues with LD_LIBRARY_PATH after cache restore.
         # This is a known limitation (see TODO below). Caching will be re-enabled once LD_LIBRARY_PATH handling is fixed in run-tests.sh.
         # This disables comprehensive CI caching on Linux for Homebrew packages, in contrast to macOS, until the issue is resolved.
         # TODO: Re-enable after fixing LD_LIBRARY_PATH handling in run-tests.sh
-        if: false
+        # if: false
 
-      - name: Install GStreamer
-        run: |
-          brew install gstreamer
-          brew link --overwrite gstreamer gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugins-ugly glib || true
+      # - name: Install GStreamer
+      #   run: |
+      #     brew install gstreamer
+      #     brew link --overwrite gstreamer gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugins-ugly glib || true
       
       - name: Run CI test script
         env:
