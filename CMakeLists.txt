@@ -6,6 +6,36 @@ option(BUILD_GTK_DOC "Build gtk-doc API reference (requires gtk-doc tools)" OFF)
 option(PREREC_ENABLE_LIFE_DIAG "Enable prerecordloop lifecycle/sticky diagnostics (ref/push tracking)" OFF)
 option(ENABLE_ASAN "Enable AddressSanitizer for leak/memory error detection (macOS/Linux)" OFF)
 
+# GStreamer plugin installation path
+# Auto-detect platform-specific default, with user override support
+if(NOT DEFINED GST_PLUGINS_INSTALL_DIR)
+  if(APPLE)
+    # macOS: Use Homebrew's GStreamer plugin directory
+    set(GST_PLUGINS_INSTALL_DIR "/opt/homebrew/lib/gstreamer-1.0" CACHE PATH "GStreamer plugins directory")
+  elseif(UNIX)
+    # Linux: Try to detect GStreamer plugin directory from pkg-config
+    execute_process(
+      COMMAND pkg-config --variable=plugindir gstreamer-1.0
+      OUTPUT_VARIABLE GST_PLUGINDIR_DETECTED
+      OUTPUT_STRIP_TRAILING_WHITESPACE
+      ERROR_QUIET
+    )
+    if(GST_PLUGINDIR_DETECTED)
+      set(GST_PLUGINS_INSTALL_DIR "${GST_PLUGINDIR_DETECTED}" CACHE PATH "GStreamer plugins directory")
+    else()
+      # Fallback: Common locations for Linux Homebrew or system GStreamer
+      set(GST_PLUGINS_INSTALL_DIR "/home/linuxbrew/.linuxbrew/lib/gstreamer-1.0" CACHE PATH "GStreamer plugins directory")
+    endif()
+  else()
+    message(FATAL_ERROR "Unsupported platform. Please set GST_PLUGINS_INSTALL_DIR manually.")
+  endif()
+else()
+  set(GST_PLUGINS_INSTALL_DIR "${GST_PLUGINS_INSTALL_DIR}" CACHE PATH "GStreamer plugins directory")
+endif()
+
+message(STATUS "GStreamer plugins will be installed to: ${GST_PLUGINS_INSTALL_DIR}")
+message(STATUS "To override, use: cmake -DGST_PLUGINS_INSTALL_DIR=/custom/path ..")
+
 # Get the existing PKG_CONFIG_PATH environment variable
 # If it's not set, it will be an empty string
 set(CURRENT_PKG_CONFIG_PATH "$ENV{PKG_CONFIG_PATH}")

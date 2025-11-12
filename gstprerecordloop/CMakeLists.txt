@@ -14,3 +14,14 @@ if(PREREC_ENABLE_LIFE_DIAG)
 else()
 	target_compile_definitions(gstprerecordloop PRIVATE PREREC_ENABLE_LIFE_DIAG=0)
 endif()
+
+# Installation target
+# The plugin library (.so on Linux, .dylib on macOS) gets installed to the GStreamer plugins directory
+if(DEFINED GST_PLUGINS_INSTALL_DIR)
+	install(TARGETS gstprerecordloop
+		LIBRARY DESTINATION "${GST_PLUGINS_INSTALL_DIR}"
+		COMPONENT plugin)
+	message(STATUS "Plugin installation target: ${GST_PLUGINS_INSTALL_DIR}/libgstprerecordloop.so (or .dylib)")
+else()
+	message(WARNING "GST_PLUGINS_INSTALL_DIR not defined; plugin will not be installed. Set via -DGST_PLUGINS_INSTALL_DIR=<path>")
+endif()

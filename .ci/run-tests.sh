@@ -5,6 +5,16 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CPU_CORES="$(sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 4)"
 
+# Control whether to test with installed plugin (CI mode) or built plugin (dev mode)
+# Set PREREC_TEST_INSTALLED=1 to test with installed plugin; otherwise use built plugin
+TEST_INSTALLED="${PREREC_TEST_INSTALLED:-0}"
+
+if [[ "$TEST_INSTALLED" == "1" ]]; then
+  echo "[CI] Testing mode: INSTALLED (plugin will be installed before testing)"
+else
+  echo "[CI] Testing mode: DEVELOPMENT (using plugin from build directory)"
+fi
+
 echo "[CI] Starting full Debug + Release build/test using CMake presets"
 
 # Note: GStreamer plugin cache is managed by GStreamer itself
@@ -98,13 +108,48 @@ configure_build_test() {
     check_code_style || return 1
   fi
   
-  # Export GST_PLUGIN_PATH for sanity checks (plugin directory first)
-  local plugin_dir="$ROOT_DIR/build/${upper_dir}/gstprerecordloop"
-  if [[ -d "$plugin_dir" ]]; then
-    export GST_PLUGIN_PATH="$plugin_dir:${GST_PLUGIN_PATH:-}"
-    echo "[CI] GST_PLUGIN_PATH set to $GST_PLUGIN_PATH"
+  # Determine plugin path based on testing mode
+  local gst_plugins_dir
+  if [[ "$TEST_INSTALLED" == "1" ]]; then
+    # Installation testing mode: install plugin and use installed location
+    echo "[CI] == ${preset}: installing plugin =="
+    local build_dir="$ROOT_DIR/build/${upper_dir}"
+    
+    # Install plugin
+    cmake --install "${build_dir}" --verbose
+    
+    # Get GST_PLUGINS_INSTALL_DIR from CMake cache
+    gst_plugins_dir=$(grep -E "^GST_PLUGINS_INSTALL_DIR:" "${build_dir}/CMakeCache.txt" | cut -d= -f2)
+    if [[ -z "$gst_plugins_dir" ]]; then
+      echo "[CI][ERROR] Failed to determine GST_PLUGINS_INSTALL_DIR from CMake cache" >&2
+      return 1
+    fi
+    
+    # Determine platform-specific shared library extension
+    local lib_ext=".so"
+    if [[ "$OSTYPE" == "darwin"* ]]; then
+      lib_ext=".dylib"
+    fi
+    
+    # Verify plugin file exists at install location
+    local plugin_file="${gst_plugins_dir}/libgstprerecordloop${lib_ext}"
+    if [[ ! -f "$plugin_file" ]]; then
+      echo "[CI][ERROR] Plugin not found at expected location: $plugin_file" >&2
+      return 1
+    fi
+    echo "[CI] ✓ Plugin installed successfully at: $plugin_file"
   else
-    echo "[CI][WARN] Plugin directory not found at $plugin_dir"
+    # Development testing mode: use plugin from build directory
+    gst_plugins_dir="$ROOT_DIR/build/${upper_dir}/gstprerecordloop"
+  fi
+  
+  # Export GST_PLUGIN_PATH for plugin discovery
+  if [[ -d "$gst_plugins_dir" ]] || [[ "$TEST_INSTALLED" == "1" ]]; then
+    export GST_PLUGIN_PATH="$gst_plugins_dir:${GST_PLUGIN_PATH:-}"
+    echo "[CI] GST_PLUGIN_PATH set to: $GST_PLUGIN_PATH"
+  else
+    echo "[CI][ERROR] Plugin directory does not exist: $gst_plugins_dir" >&2
+    return 1
   fi
 
   if [[ -n "${CI_DEBUG:-}" ]]; then
@@ -139,16 +184,6 @@ configure_build_test() {
   fi
   
   if [ -n "$gst_inspect_cmd" ]; then
-    # Add diagnostics before attempting gst-inspect
-    echo "[CI] Plugin directory: $plugin_dir"
-    if [[ -d "$plugin_dir" ]]; then
-      echo "[CI] Plugin directory contents:"
-      ls -lh "$plugin_dir" || true
-    else
-      echo "[CI][ERROR] Plugin directory does not exist" >&2
-      return 1
-    fi
-    
     # Try to inspect the element
     if "$gst_inspect_cmd" pre_record_loop >/dev/null 2>&1; then
       echo "[CI] ✓ gst-inspect located element 'pre_record_loop'"
